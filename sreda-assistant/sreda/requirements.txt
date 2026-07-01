@@ -1,0 +1,24 @@
+# ──── Среда: МИНИМУМ для запуска (ставится за ~1 минуту) ────
+# Тяжёлые/опциональные пакеты вынесены в requirements-full.txt
+# (векторная память, голос, браузер). Среда сама детектит что доступно.
+
+flask>=3.0
+flask-socketio>=5.3
+requests>=2.31
+httpx>=0.27
+python-dotenv>=1.0.1
+psutil>=5.9
+Pillow>=10.0
+
+# Поиск/парсинг страниц (лёгкое)
+duckduckgo-search>=6.0
+readability-lxml>=0.8.1
+lxml>=5.0
+
+# Пуши (лёгкое)
+pywebpush>=1.14
+
+# Управление ПК с телефона (ввод текста) + Windows-интеграция
+pyautogui>=0.9
+keyboard>=0.13
+pywin32>=306; platform_system == "Windows"

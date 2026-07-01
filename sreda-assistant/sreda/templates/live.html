@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Среда LIVE — Звонок</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/static/hud.js"></script>
+<style>
+  :root {
+    --bg: #07090d;
+    --fg: #d6e4ff;
+    --accent: #ffb74d;
+    --accent2: #4fc3f7;
+    --danger: #ff7676;
+    --card: rgba(20, 30, 45, 0.55);
+    --border: rgba(255, 183, 77, 0.4);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0;
+    background: radial-gradient(ellipse at center, #0a1220 0%, #04060a 100%);
+    color: var(--fg);
+    font-family: 'Consolas', 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  header {
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  h1 {
+    margin: 0;
+    font-size: 22px;
+    color: var(--accent);
+    letter-spacing: 4px;
+    text-transform: uppercase;
+  }
+  .badge {
+    padding: 4px 10px;
+    border: 1px solid var(--accent2);
+    color: var(--accent2);
+    border-radius: 999px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+  }
+  .badge.live { border-color: var(--danger); color: var(--danger); animation: pulse 1.5s ease-in-out infinite; }
+  .badge.ok { border-color: #6dd47e; color: #6dd47e; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+  main {
+    display: grid;
+    grid-template-columns: 300px 1fr 360px;
+    gap: 14px;
+    padding: 14px 24px;
+    height: calc(100vh - 64px);
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    backdrop-filter: blur(10px);
+    overflow-y: auto;
+  }
+  .panel h2 {
+    margin: 0 0 10px 0;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    color: var(--accent);
+  }
+  .btn {
+    width: 100%;
+    background: transparent;
+    color: var(--fg);
+    border: 1px solid var(--accent2);
+    padding: 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    margin-bottom: 10px;
+    font-family: inherit;
+    transition: all 0.2s;
+    font-size: 13px;
+    letter-spacing: 1px;
+  }
+  .btn:hover { background: rgba(79, 195, 247, 0.15); }
+  .btn.active { background: rgba(255, 110, 110, 0.2); border-color: var(--danger); color: #ffb3b3; }
+  .btn.primary { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .btn.primary.active { background: rgba(255,110,110,.2); border-color: var(--danger); color: var(--danger); }
+  .log { font-size: 12px; line-height: 1.55; color: #8da0bc; }
+  .log .me { color: #b3e5fc; }
+  .log .sreda { color: var(--accent); }
+  .log .sys { color: #607d8b; font-style: italic; }
+  .log .partial { color: #cccccc; opacity: 0.8; }
+  #screen { width: 100%; max-height: 240px; background: #0a0a0a; border-radius: 10px; border: 1px solid var(--border); object-fit: contain; }
+  .stat { font-size: 11px; color: #607d8b; margin: 5px 0; }
+  .stat strong { color: var(--accent2); }
+
+  .reactor {
+    width: 220px; height: 220px;
+    margin: 20px auto;
+    border-radius: 50%;
+    background: radial-gradient(circle at center, rgba(255,183,77,.7), rgba(79,195,247,.2), transparent);
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 60px rgba(255,183,77,.4), inset 0 0 60px rgba(79,195,247,.3);
+    position: relative;
+    transition: all 0.15s ease-out;
+  }
+  .reactor::before, .reactor::after {
+    content: ''; position: absolute; inset: 18px;
+    border-radius: 50%;
+    border: 1px dashed rgba(79,195,247,.4);
+    animation: spin 20s linear infinite;
+  }
+  .reactor::after { inset: 44px; border-style: dotted; animation-direction: reverse; animation-duration: 12s; }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .reactor.listen { box-shadow: 0 0 90px rgba(255, 110, 110, 0.8), inset 0 0 70px rgba(255, 110, 110, 0.4); border-color: var(--danger); }
+  .reactor.think  { box-shadow: 0 0 80px rgba(79, 195, 247, 0.7), inset 0 0 60px rgba(79, 195, 247, 0.5); border-color: var(--accent2); }
+  .reactor.speak  { box-shadow: 0 0 100px rgba(255, 183, 77, 0.9), inset 0 0 80px rgba(255, 183, 77, 0.5); }
+
+  .hint { color: #506478; font-size: 11px; margin-top: 6px; line-height: 1.5; }
+  .speak-text {
+    text-align: center; margin-top: 12px; font-size: 13px; color: var(--accent);
+    min-height: 32px; max-width: 90%; margin-left: auto; margin-right: auto;
+  }
+  .vad-bar {
+    height: 6px; background: rgba(255,183,77,.15); border-radius: 3px;
+    overflow: hidden; margin-top: 6px;
+  }
+  .vad-bar > span {
+    display: block; height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--accent), var(--danger));
+    transition: width 0.08s linear;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>⊙ Среда ЗВОНОК</h1>
+  <span class="badge" id="status">idle</span>
+</header>
+
+<main>
+  <!-- ── Левая: контролы ── -->
+  <aside class="panel">
+    <h2>Звонок</h2>
+    <button class="btn primary" id="call-btn">📞 Позвонить Среде</button>
+    <div class="hint">Hands-free. Среда сама понимает когда ты начал и закончил говорить. Чтобы её перебить — просто заговори.</div>
+
+    <button class="btn" id="screen-btn" style="margin-top: 14px;">🖥 Показать экран</button>
+    <div class="hint">Среда видит твой экран и отвечает с учётом картинки.</div>
+
+    <button class="btn" id="tts-btn" style="margin-top: 14px;">🔊 Голос Среды: вкл</button>
+
+    <button class="btn" id="interrupt-btn" style="margin-top: 14px; border-color: #ffb3b3; color: #ffb3b3;">✋ Перебить</button>
+    <button class="btn" id="browser-btn" style="margin-top: 8px; border-color: #4fc3f7; color: #4fc3f7;">🌐 Браузер: OFF</button>
+
+    <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border);">
+      <h2>Сигнал речи</h2>
+      <div class="vad-bar"><span id="vad-fill"></span></div>
+      <div class="stat" id="stat-vad">VAD: …</div>
+    </div>
+
+    <div style="margin-top: 14px;">
+      <h2>Статус</h2>
+      <div class="stat" id="stat-whisper">Whisper: …</div>
+      <div class="stat" id="stat-piper">Piper TTS: …</div>
+      <div class="stat" id="stat-silero">Silero VAD: …</div>
+    </div>
+  </aside>
+
+  <!-- ── Центр: реактор + видео экрана / браузер ── -->
+  <!-- HUD canvas вместо плоского реактора -->
+  <section class="panel" style="display: flex; flex-direction: column; align-items: center;">
+    <div style="display:flex;justify-content:center;align-items:center;min-height:340px;">
+      <canvas id="hud-canvas" style="width:340px;height:340px;display:block;"></canvas>
+    </div>
+    <div class="speak-text" id="speak-text"></div>
+    <video id="screen" autoplay muted style="display:none; margin-top: 12px;"></video>
+    <canvas id="screen-canvas" style="display:none;"></canvas>
+
+    <!-- Browser-live preview -->
+    <div id="browser-panel" style="display:none; width:100%; margin-top:10px;">
+      <div style="font-size:11px; color:#4fc3f7; margin-bottom:4px; word-break:break-all;" id="browser-url">—</div>
+      <img id="browser-img" style="width:100%; max-height:360px; object-fit:contain; border:1px solid rgba(76,214,255,0.3); border-radius:8px; background:#000;">
+      <details style="margin-top:6px;">
+        <summary style="cursor:pointer; font-size:11px; color:#ffb74d;">Что Среда видит (<span id="browser-count">0</span> элементов)</summary>
+        <pre id="browser-elements" style="font-size:10px; color:#aaa; max-height:200px; overflow:auto; white-space:pre-wrap;"></pre>
+      </details>
+    </div>
+  </section>
+
+  <!-- ── Правая: лог ── -->
+  <aside class="panel">
+    <h2>Транскрипт</h2>
+    <div class="log" id="log"></div>
+  </aside>
+</main>
+
+<script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
+<script>
+//-----------------------------------------------------------------------
+// State
+//-----------------------------------------------------------------------
+const socket = io({ transports: ['websocket'] });
+const log = document.getElementById('log');
+const statusBadge = document.getElementById('status');
+const speakText = document.getElementById('speak-text');
+const vadFill = document.getElementById('vad-fill');
+const statVad = document.getElementById('stat-vad');
+
+let audioCtx = null;
+let micStream = null;
+let workletNode = null;
+let micSource = null;
+
+let screenStream = null;
+let screenInterval = null;
+const screenVideo = document.getElementById('screen');
+const screenCanvas = document.getElementById('screen-canvas');
+
+let callActive = false;
+let ttsEnabled = true;
+
+// TTS-плеер: очередь WAV blob'ов
+const ttsQueue = [];
+let ttsAudioEl = new Audio();
+let ttsPlaying = false;
+
+// Реактор-состояния
+let currentReplyBuffer = '';
+
+const hud = new SredaHUD(document.getElementById('hud-canvas'));
+hud.start();
+hud.setState('idle');
+
+function setReactor(s) { hud.setState(s || 'idle'); }
+function setStatus(text, cls) {
+  statusBadge.textContent = text;
+  statusBadge.className = 'badge' + (cls ? ' ' + cls : '');
+}
+function logLine(role, text) {
+  const div = document.createElement('div');
+  div.className = role;
+  const t = new Date().toLocaleTimeString();
+  div.innerHTML = `<strong>${t}</strong> · ${escapeHtml(text)}`;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+//-----------------------------------------------------------------------
+// 1. Микрофон → AudioWorklet → PCM16 → socket
+//-----------------------------------------------------------------------
+async function startMic() {
+  // Создаём AudioContext именно на 16кГц (Chrome ресэмплит сам)
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+  try {
+    await audioCtx.audioWorklet.addModule('/static/pcm-worklet.js');
+  } catch (e) {
+    logLine('sys', '⚠ AudioWorklet не поддерживается: ' + e.message);
+    throw e;
+  }
+
+  micStream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+      channelCount: 1,
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    },
+  });
+
+  hud.attachMicStream(micStream);
+  micSource = audioCtx.createMediaStreamSource(micStream);
+  workletNode = new AudioWorkletNode(audioCtx, 'pcm-worklet');
+
+  workletNode.port.onmessage = (e) => {
+    if (!callActive) return;
+    // e.data — ArrayBuffer длиной 960 байт. Socket.IO умеет бинарь.
+    socket.emit('live_audio_chunk', { pcm: e.data });
+  };
+
+  micSource.connect(workletNode);
+  // не подключаем к destination — иначе будет эхо
+}
+
+function stopMic() {
+  try { workletNode && workletNode.disconnect(); } catch (e) {}
+  try { micSource && micSource.disconnect(); } catch (e) {}
+  if (micStream) micStream.getTracks().forEach(t => t.stop());
+  if (audioCtx) audioCtx.close();
+  workletNode = micSource = micStream = audioCtx = null;
+}
+
+//-----------------------------------------------------------------------
+// 2. Screen share → JPEG q=0.55, downscale 1280px max, раз в 1.5с
+//-----------------------------------------------------------------------
+async function startScreen() {
+  screenStream = await navigator.mediaDevices.getDisplayMedia({
+    video: { frameRate: 2 }, audio: false,
+  });
+  screenVideo.srcObject = screenStream;
+  screenVideo.style.display = 'block';
+
+  screenInterval = setInterval(() => {
+    if (!screenVideo.videoWidth) return;
+    // downscale до 1280px по большей стороне
+    const MAX = 1280;
+    const vw = screenVideo.videoWidth, vh = screenVideo.videoHeight;
+    const scale = Math.min(1, MAX / Math.max(vw, vh));
+    screenCanvas.width = Math.floor(vw * scale);
+    screenCanvas.height = Math.floor(vh * scale);
+    const ctx = screenCanvas.getContext('2d');
+    ctx.drawImage(screenVideo, 0, 0, screenCanvas.width, screenCanvas.height);
+    const b64 = screenCanvas.toDataURL('image/jpeg', 0.55);
+    socket.emit('live_screen_frame', { image: b64 });
+  }, 1500);
+
+  // если пользователь сам остановил трансляцию через UI браузера
+  screenStream.getVideoTracks()[0].onended = stopScreen;
+}
+
+function stopScreen() {
+  if (screenStream) screenStream.getTracks().forEach(t => t.stop());
+  clearInterval(screenInterval);
+  screenInterval = null;
+  screenStream = null;
+  screenVideo.style.display = 'none';
+  document.getElementById('screen-btn').classList.remove('active');
+  document.getElementById('screen-btn').textContent = '🖥 Показать экран';
+}
+
+//-----------------------------------------------------------------------
+// 3. TTS-плеер: очередь WAV-чанков
+//-----------------------------------------------------------------------
+function enqueueTTS(b64Wav) {
+  const blob = b64ToBlob(b64Wav, 'audio/wav');
+  ttsQueue.push(URL.createObjectURL(blob));
+  if (!ttsPlaying) playNextTTS();
+}
+function playNextTTS() {
+  if (ttsQueue.length === 0) {
+    ttsPlaying = false;
+    setReactor(callActive ? 'listen' : null);
+    speakText.textContent = '';
+    return;
+  }
+  ttsPlaying = true;
+  setReactor('speak');
+  const url = ttsQueue.shift();
+  ttsAudioEl = new Audio(url);
+  ttsAudioEl.onended = () => { URL.revokeObjectURL(url); playNextTTS(); };
+  ttsAudioEl.onerror = ttsAudioEl.onended;
+  ttsAudioEl.play().catch(() => { ttsPlaying = false; });
+  hud.attachTtsAudio(ttsAudioEl);
+}
+function flushTTS() {
+  try { ttsAudioEl && ttsAudioEl.pause(); } catch (e) {}
+  ttsQueue.forEach(URL.revokeObjectURL);
+  ttsQueue.length = 0;
+  ttsPlaying = false;
+  speakText.textContent = '';
+}
+function b64ToBlob(b64, type) {
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type });
+}
+
+//-----------------------------------------------------------------------
+// 4. Кнопки
+//-----------------------------------------------------------------------
+const callBtn = document.getElementById('call-btn');
+callBtn.addEventListener('click', async () => {
+  if (callActive) return endCall();
+  try {
+    setStatus('подключаюсь', 'live');
+    await startMic();
+    socket.emit('live_start', { tts: ttsEnabled, lang: 'ru' });
+    callActive = true;
+    callBtn.classList.add('active');
+    callBtn.textContent = '⏹ Завершить звонок';
+    setReactor('listen');
+    setStatus('звонок', 'ok');
+  } catch (e) {
+    logLine('sys', 'Не смогла включить микрофон: ' + e.message);
+    setStatus('ошибка');
+  }
+});
+
+function endCall() {
+  callActive = false;
+  socket.emit('live_stop');
+  stopMic();
+  flushTTS();
+  callBtn.classList.remove('active');
+  callBtn.textContent = '📞 Позвонить Среде';
+  setReactor(null);
+  setStatus('idle');
+}
+
+document.getElementById('screen-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('screen-btn');
+  if (screenStream) return stopScreen();
+  try {
+    await startScreen();
+    btn.classList.add('active');
+    btn.textContent = '🖥 Стоп шаринг';
+  } catch (e) {
+    logLine('sys', 'Screen share отказ: ' + e.message);
+  }
+});
+
+document.getElementById('tts-btn').addEventListener('click', () => {
+  ttsEnabled = !ttsEnabled;
+  const btn = document.getElementById('tts-btn');
+  btn.classList.toggle('active', !ttsEnabled);
+  btn.textContent = ttsEnabled ? '🔊 Голос Среды: вкл' : '🔇 Голос Среды: выкл';
+  socket.emit('live_set_tts', { tts: ttsEnabled });
+  if (!ttsEnabled) flushTTS();
+});
+
+document.getElementById('interrupt-btn').addEventListener('click', () => {
+  socket.emit('live_interrupt');
+  flushTTS();
+  setReactor(callActive ? 'listen' : null);
+});
+
+document.getElementById('browser-btn').addEventListener('click', () => {
+  socket.emit('browser_live_toggle');
+});
+
+//-----------------------------------------------------------------------
+// 5. Socket events
+//-----------------------------------------------------------------------
+socket.on('connect', () => {
+  setStatus('online');
+  fetch('/api/sreda_status').then(r => r.json()).then(s => {
+    document.getElementById('stat-whisper').innerHTML = 'Whisper: <strong>' + (s.voice?.whisper_available ? '✅' : '❌ pip install faster-whisper') + '</strong>';
+    document.getElementById('stat-piper').innerHTML = 'Piper TTS: <strong>' + (s.voice?.piper_voice_file_exists ? '✅' : '❌ скачай голос') + '</strong>';
+    document.getElementById('stat-silero').innerHTML = 'Silero VAD: <strong>' + (s.vad?.silero_file_exists ? '✅' : '⚠ загрузится сам при первом звонке') + '</strong>';
+  }).catch(() => {});
+});
+
+socket.on('live_ready', d => { logLine('sys', '🔗 сессия открыта, sid=' + (d.sid || '').slice(0,6)); });
+socket.on('live_stopped', () => { logLine('sys', '🔚 сессия закрыта'); });
+
+socket.on('live_vad', d => {
+  vadFill.style.width = Math.round((d.prob || 0) * 100) + '%';
+  statVad.textContent = 'VAD: ' + d.event + ' · ' + Math.round((d.prob||0) * 100) + '%';
+  if (d.event === 'start') setReactor('listen');
+});
+
+socket.on('live_transcript', d => {
+  logLine('me', '👤 ' + d.text);
+  setReactor('think');
+  setStatus('думаю', 'live');
+  currentReplyBuffer = '';
+  speakText.textContent = '';
+});
+
+socket.on('live_reply_chunk', d => {
+  currentReplyBuffer += d.chunk || '';
+  // показываем накопленный текст ответа
+  speakText.textContent = currentReplyBuffer.slice(-200);
+});
+
+socket.on('live_tts_chunk', d => {
+  if (!ttsEnabled) return;
+  enqueueTTS(d.audio);
+});
+
+socket.on('live_tts_done', () => { /* плеер сам остановится когда очередь опустеет */ });
+
+socket.on('live_reply_done', d => {
+  logLine('sreda', '🤖 ' + (d.text || currentReplyBuffer));
+  if (d.actions && d.actions.length) {
+    logLine('sys', '↳ ' + d.actions.join('; '));
+  }
+  setStatus('звонок', 'ok');
+  // setReactor вернётся в 'listen' когда TTS доиграет (см. playNextTTS)
+  if (!ttsPlaying) setReactor(callActive ? 'listen' : null);
+});
+
+socket.on('live_interrupt', d => {
+  flushTTS();
+  logLine('sys', '✋ перебито (' + (d.reason || 'user') + ')');
+  setReactor(callActive ? 'listen' : null);
+});
+
+socket.on('live_no_speech', () => { logLine('sys', '… не расслышала'); setReactor(callActive ? 'listen' : null); });
+
+socket.on('browser_state', d => {
+  const img = document.getElementById('browser-img');
+  if (d.screenshot_b64) img.src = 'data:image/jpeg;base64,' + d.screenshot_b64;
+  document.getElementById('browser-url').textContent = (d.title ? d.title + '  ·  ' : '') + (d.url || '');
+  document.getElementById('browser-count').textContent = d.count || 0;
+  document.getElementById('browser-elements').textContent = d.elements_text || '';
+});
+
+socket.on('browser_live_status', d => {
+  const btn = document.getElementById('browser-btn');
+  const panel = document.getElementById('browser-panel');
+  if (d.active) {
+    btn.textContent = '🌐 Браузер: ON';
+    btn.style.borderColor = '#6dd47e';
+    btn.style.color = '#6dd47e';
+    panel.style.display = '';
+  } else {
+    btn.textContent = '🌐 Браузер: OFF';
+    btn.style.borderColor = '#4fc3f7';
+    btn.style.color = '#4fc3f7';
+    panel.style.display = 'none';
+  }
+});
+
+socket.on('live_screen_ack', d => {
+  // фоновый ack — раз в N кадров; не спамим лог
+});
+
+socket.on('live_error', d => {
+  logLine('sys', '⚠ ' + d.message);
+});
+</script>
+<script src="/static/cortex_panel.js?v=ipv1"></script>
+</body>
+</html>

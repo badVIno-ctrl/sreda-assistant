@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#05080f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>{{ assistant_name }}</title>
+<link rel="manifest" href="/static/manifest.json">
+<link rel="icon" href="/static/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+<link rel="stylesheet" href="/static/style.css?v=v10">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+</head>
+<body data-assistant="{{ assistant_name }}" data-user="{{ user_name }}">
+
+<div id="app">
+  <!-- Шапка -->
+  <header id="bar">
+    <div class="brand">
+      <span class="reactor" id="reactor"></span>
+      <div>
+        <h1>{{ assistant_name }}</h1>
+        <div class="sub" id="status">подключение…</div>
+      </div>
+    </div>
+    <div class="bar-right">
+      <span class="chip" id="brainchip" title="Где сейчас мозг">—</span>
+      <button class="icon-btn" id="traceToggle" title="Мысли Среды" aria-label="Мысли">◔</button>
+    </div>
+  </header>
+
+  <!-- Чат -->
+  <main id="chat" aria-live="polite"></main>
+
+  <!-- Панель мыслей (выдвижная) -->
+  <aside id="trace" class="hidden">
+    <div class="trace-head">
+      <span>Мысли Среды</span>
+      <button class="icon-btn" id="traceClose" aria-label="Закрыть">✕</button>
+    </div>
+    <div id="traceBody"></div>
+  </aside>
+
+  <!-- Ввод -->
+  <form id="composer" autocomplete="off">
+    <button type="button" class="icon-btn" id="micBtn" title="Голос" aria-label="Голос">🎙</button>
+    <textarea id="input" rows="1" placeholder="Спроси Среду или дай задачу…"></textarea>
+    <button type="submit" class="send" id="send" aria-label="Отправить">➤</button>
+  </form>
+</div>
+
+<script src="/static/app.js?v=v10"></script>
+</body>
+</html>

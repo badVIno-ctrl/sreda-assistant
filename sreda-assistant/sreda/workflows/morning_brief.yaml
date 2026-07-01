@@ -1,0 +1,25 @@
+# Утренний бриф в 8:30 — пример workflow
+name: morning_brief
+trigger:
+  type: cron
+  at: "08:30"
+steps:
+  - action: weather
+    args:
+      city: "Moscow"
+    save_as: weather
+
+  - action: web_news
+    args:
+      topic: "cybersecurity"
+      limit: 5
+    save_as: news
+
+  - action: kg_stats
+    args: {}
+    save_as: kg
+
+  - action: phone_termux_notify
+    args:
+      title: "Доброе утро ☀️"
+      body: "{{weather}}\n\nГлавное в инфобезе:\n{{news}}"

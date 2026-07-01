@@ -1,0 +1,13 @@
+name: crypto_price
+version: 1.0
+description: Узнаёт текущую цену криптовалюты через бесплатный API CoinGecko
+params:
+  coin:
+    type: string
+    required: true
+    description: ID монеты (bitcoin, ethereum, solana и т.д.)
+  vs:
+    type: string
+    required: false
+    default: usd
+    description: Валюта котировки
